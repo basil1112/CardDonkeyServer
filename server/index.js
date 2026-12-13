@@ -425,6 +425,9 @@ io.on('connection', (socket) => {
         console.log(`🎯 First turn set to first player: ${currentRoom.player[0].name}`);
       }
 
+      // The very first card played must be the Ace of Spades
+      currentRoom.firstCardOfGamePlayed = false;
+
       // Send game start to all players with their initial state
       currentRoom.player.forEach((player) => {
         player.setTotalPlayerRoom(totalPlayersInRoom);
@@ -533,6 +536,9 @@ io.on('connection', (socket) => {
             player.card = sortCardsBySuit(player.card);
         });
 
+        // The very first card played must be the Ace of Spades
+        currentRoom.firstCardOfGamePlayed = false;
+
         // 6. Set turn for the player with Ace of Spades
         if (firstPlayer) {
             firstPlayer.setTurn(true);
@@ -613,6 +619,14 @@ socket.on(constants.SOCKET_EVENTS.TABLE_ROUND, (data) => {
             socket.emit('error', { message: 'Card not found in your hand or already played' });
             return;
         }
+
+        // Enforce that the very first card of the game must be the Ace of Spades (card 51)
+        if (!currentRoom.firstCardOfGamePlayed && playedData.card[0] !== Deck.SPADES_ACE) {
+            console.log(`❌ First card of game must be Ace of Spades, got: ${playedData.card[0]}`);
+            socket.emit('error', { message: 'You must play the Ace of Spades as the first card' });
+            return;
+        }
+        currentRoom.firstCardOfGamePlayed = true;
 
         currentPlayer.card.splice(cardIndex, 1);
         console.log(`✅ Removed card from ${currentPlayer.name}'s hand. Cards left: ${currentPlayer.card.length}`);
@@ -726,7 +740,26 @@ socket.on(constants.SOCKET_EVENTS.TABLE_ROUND, (data) => {
                 penaltyPlayer.hasWon = false;
                 console.log(`🔄 ${penaltyPlayer.name} is no longer a winner (received penalty cards)`);
             }
-            
+
+            // If currentPlayer played their last card (even as wrong suit), they have won.
+            // The penalty path never reaches the normal round-completion block, so hasWon
+            // must be set here — otherwise the next round still counts them as active.
+            const playersWhoWonInPenalty = currentRoom.player.filter(p =>
+                p.card.length === 0 && !p.hasWon
+            );
+            if (playersWhoWonInPenalty.length > 0) {
+                playersWhoWonInPenalty.forEach(player => {
+                    player.hasWon = true;
+                    player.isMyTurn = false;
+                });
+                console.log(`🎉 ${playersWhoWonInPenalty.map(p => p.name).join(', ')} won (ran out of cards during penalty round)`);
+                io.to(currentRoom.roomId).emit('player_won', {
+                    winners: playersWhoWonInPenalty.map(p => ({ id: p.id, name: p.name })),
+                    message: `${playersWhoWonInPenalty.map(w => w.name).join(', ')} won! 🎉`,
+                    roomId: currentRoom.roomId
+                });
+            }
+
             // Notify all players about the penalty event and update hands
             io.to(currentRoom.roomId).emit('penalty_applied', {
                 wrongPlayerName: currentPlayer.name,
