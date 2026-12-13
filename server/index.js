@@ -18,11 +18,22 @@ const constants = require('./constants');
 const app = express();
 const server = createServer(app);
 const port = process.env.PORT || 3000;
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:8081',
+  'http://127.0.0.1:8081',
+  'https://donkey.contactbasil.com',
+  ...(process.env.FRONTEND_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+];
 
 // Socket.IO v4 setup with CORS
 const io = new Server(server, {
   cors: {
-    origin: ["http://localhost:5173", "http://127.0.0.1:5173"],
+    origin: allowedOrigins,
     methods: ["GET", "POST"],
     credentials: true
   },
@@ -35,7 +46,7 @@ const io = new Server(server, {
 // Middleware
 app.use(compression());
 app.use(cors({
-  origin: ["http://localhost:5173", "http://127.0.0.1:5173","https://donkey.contactbasil.com"],
+  origin: allowedOrigins,
   credentials: true
 }));
 app.use(bodyParser.urlencoded({

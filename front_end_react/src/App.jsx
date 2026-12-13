@@ -24,7 +24,7 @@ function App() {
   const { gameState, updateGameState, clearGameState } = useGameState()
 
   useEffect(() => {
-    connectSocket('https://apidonkey.contactbasil.com')
+    connectSocket(import.meta.env.VITE_SOCKET_URL || 'https://apidonkey.contactbasil.com')
     
     return () => {
       disconnectSocket()

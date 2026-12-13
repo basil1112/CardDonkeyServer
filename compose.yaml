@@ -1,0 +1,21 @@
+services:
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      NODE_ENV: production
+      FRONTEND_ORIGINS: "${FRONTEND_ORIGINS:-http://localhost:8081,http://127.0.0.1:8081}"
+    ports:
+      - "3000:3000"
+
+  frontend:
+    build:
+      context: ./front_end_react
+      dockerfile: Dockerfile
+      args:
+        VITE_SOCKET_URL: /
+    depends_on:
+      - server
+    ports:
+      - "8081:8081"
